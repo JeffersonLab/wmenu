@@ -2,7 +2,8 @@
 
 FUNCTIONS=(create_user_and_group
            download
-           install
+           unzip_and_chmod
+           current_link
            create_symbolic_links
            adjust_java
            create_systemd_service
@@ -54,12 +55,15 @@ cd /tmp
 wget ${APP_URL}
 }
 
-install() {
+unzip_and_chmod() {
 unzip /tmp/apache-tomcat-${APP_VERSION}.zip -d /tmp
 mv /tmp/apache-tomcat-${APP_VERSION} /opt/tomcat/${APP_VERSION}
-ln -snf /opt/tomcat/${APP_VERSION} /opt/tomcat/current
 chown -R ${APP_USER}:${APP_GROUP} /opt/tomcat
 chmod +x /opt/tomcat/current/bin/*.sh
+}
+
+current_link() {
+ln -snf /opt/tomcat/${APP_VERSION} /opt/tomcat/current
 }
 
 create_symbolic_links() {
