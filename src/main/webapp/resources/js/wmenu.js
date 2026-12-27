@@ -453,6 +453,27 @@ jlab.wmenu.createScreenActionLi = function (record) {
     }
     return li;
 };
+/* For bookmarks, use the shortest path from the configured root.
+ * Visit each menu once, even when definitions are shared or cyclic. */
+jlab.wmenu.buildParentLinks = function (root, menuDefs) {
+    var parents = Object.create(null),
+            queue = [root];
+
+    parents['#' + root.id + '-page'] = null;
+    for (var i = 0; i < queue.length; i++) {
+        var menu = queue[i];
+        $.each(menu.sections || [], function () {
+            $.each(this.items || [], function () {
+                var child = '#' + this.id + '-page';
+                if (this.type === 'menu' && menuDefs[this.id] && !(child in parents)) {
+                    parents[child] = '#' + menu.id + '-page';
+                    queue.push(menuDefs[this.id]);
+                }
+            });
+        });
+    }
+    return parents;
+};
 jlab.wmenu.handleRootMenuResults = function (json) {
     jlab.wmenu.menuDefs = json.data.menuDefs;
     jlab.wmenu.actionDefs = json.data.actionDefs;
@@ -474,6 +495,7 @@ jlab.wmenu.handleRootMenuResults = function (json) {
             menuName = u.hash;
 
     if (menuName.length > 0) {
+        jlab.wmenu.parentLinks = jlab.wmenu.buildParentLinks(menu, jlab.wmenu.menuDefs);
         $(":mobile-pagecontainer").pagecontainer("change", menuName);
     }
 
@@ -606,10 +628,19 @@ $(document).on("keyup", "#search-input", function (e) {
 $(document).on("pageshow", function () {
     var $page = $(".ui-page-active"),
             id = $page.attr("id"),
+            parents = jlab.wmenu.parentLinks,
+            previous = parents && $.mobile.navigate.history.getPrev(),
             $previousBtn = $("#previous-button");
     if (id === jlab.wmenu.rootMenu + '-page') {
         $previousBtn.hide();
     } else {
+        /* A bookmark has no previous menu. After following a parent link,
+         * history points back down to the child we just left. */
+        if (parents && id !== 'search-page-root' && (!previous || parents[previous.hash] === '#' + id)) {
+            $previousBtn.removeAttr("data-rel").attr("href", parents['#' + id] || '#' + jlab.wmenu.rootMenu + '-page');
+        } else {
+            $previousBtn.attr("data-rel", "back").attr("href", "#");
+        }
         $previousBtn.show();
     }
 });
